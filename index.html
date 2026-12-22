@@ -116,7 +116,7 @@ tr.win td{background:rgba(255,176,32,.12);font-weight:700}
 <div id="hs">
   <div class="top">
     <span class="logo">SHAFFLE QUIZ</span>
-    <span class="pill">6.800 domande · 17 materie · v7</span>
+    <span class="pill">6.800 domande · 17 materie · v8</span>
     <div class="top-actions">
       <button type="button" onclick="toggleQPage()">📁 Domande e prove</button>
       <button type="button" onclick="location.href='produttore-prove.html'">🛠️ Costruttore Prove</button>
@@ -850,7 +850,7 @@ function addQ(a) {
     }
   }
       }
-if (tipo === "v" || tipo === "s") rispostaFinale = String(risposta).trim().toUpperCase();
+if (tipo === "v" || tipo === "s") rispostaFinale = String(risposta).trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
       const normQ = String(testoQ).trim();
       if (!Q.some(existing => existing.q === normQ && existing.k === tipo)) {
         Q.push({
@@ -1658,7 +1658,7 @@ function chk(q, v) {
     if (data.join(" ") === giusta.join(" ")) return true;
     return data.every(w => giusta.includes(w));
   }
-  return String(v).trim().toUpperCase() === String(q.a).trim().toUpperCase();
+  return nz(v) === nz(q.a);
 }
 const G=r.g.length,res=r.g.map(m=>{const a=r.ans[m[0].n];return{m,a,ok:!!a&&(a.ok!==false)&&(r.kind==="a"||chk(r.q,a.v)),t:a?a.t:1e9,pm:[]}});
  res.sort((x,y)=>y.ok-x.ok||x.t-y.t);
