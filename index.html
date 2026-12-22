@@ -116,7 +116,7 @@ tr.win td{background:rgba(255,176,32,.12);font-weight:700}
 <div id="hs">
   <div class="top">
     <span class="logo">SHAFFLE QUIZ</span>
-    <span class="pill">Nuove domande · 22-12-2026 · v2</span>
+    <span class="pill">Nuove domande · 22-12-2026 · v3 voce</span>
     <div class="top-actions">
       <button type="button" onclick="toggleQPage()">📁 Domande e prove</button>
       <button type="button" onclick="location.href='produttore-prove.html'">🛠️ Costruttore Prove</button>
@@ -184,6 +184,9 @@ tr.win td{background:rgba(255,176,32,.12);font-weight:700}
           <label>Età min<input id="a1" type="number" value="10"></label>
           <label>Età max<input id="a2" type="number" value="60"></label>
           <label>Difficoltà<select id="diffLv"><option value="0">Auto da età</option><option value="1">1 · Facile</option><option value="2">2 · Media</option><option value="3">3 · Difficile</option></select></label>
+          <label>Voce<select id="vzSel" onchange="cambiaVoce(this.value)"></select></label>
+          <label>Velocità voce<select id="vzRate" onchange="cambiaVelocitaVoce(this.value)"><option value="0.85">Lenta e scandita</option><option value="0.92" selected>Normale scandita</option><option value="1">Veloce</option></select></label>
+          <button type="button" onclick="provaVoce()">🔊 Prova la voce</button>
           <label>Punti bonus<input id="bn" type="number" value="0" min="0"></label>
           <label>Perdi col ×2<select id="ls"><option value="h">dimezza</option><option value="z">zero punti</option></select></label>
           <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="to"> Torneo (sfide a eliminazione con tabellone)</label>
@@ -988,11 +991,16 @@ function speakOnPhone(txt) {
   try {
     speechSynthesis.cancel();
     speechSynthesis.resume();
-    const clean = String(txt).replace(/N°/g,"numero ").replace(/#\d+/g," ").replace(/[“”«»"]/g,"").replace(/\s+/g," ").trim();
-    const u = new SpeechSynthesisUtterance(clean);
-    u.lang = "it-IT";
-    u.rate = 0.98;
-    speechSynthesis.speak(u);
+    if (typeof pickVoice === "function") pickVoice();
+    const parti = (typeof pezzi === "function") ? pezzi(txt) : [String(txt)];
+    parti.forEach(parte => {
+      const u = new SpeechSynthesisUtterance(parte);
+      u.lang = "it-IT";
+      if (typeof VZ !== "undefined" && VZ) u.voice = VZ;
+      u.rate = (typeof velocitaVoce === "function") ? velocitaVoce() : 0.92;
+      u.pitch = 1;
+      speechSynthesis.speak(u);
+    });
   } catch (e) {}
 }
 
@@ -1429,12 +1437,76 @@ function via(){
 }
 function skipIntro(){if(!R||R.stage!=="run"||!R.sp)return;stopSay();R.sp=0;mon();readQ()}
 let VZ=null,SP={id:0,q:[],cb:null};
-function pickVoice(){if(!window.speechSynthesis)return;const v=speechSynthesis.getVoices().filter(x=>/^it/i.test(x.lang));if(!v.length)return;
- const sc=x=>(/natural|neural|online/i.test(x.name)?50:0)+(/elsa|isabella|diego|alice|federica|luca|paola|cosimo/i.test(x.name)?20:0)+(/google/i.test(x.name)?10:0)+(x.localService?0:5);
- VZ=v.sort((a,b)=>sc(b)-sc(a))[0]}
+function velocitaVoce(){
+  const sel=document.getElementById("vzRate");
+  const salvata=parseFloat(localStorage.getItem("shaffle_voce_velocita")||"");
+  const v=sel?parseFloat(sel.value):salvata;
+  return (v>=0.7&&v<=1.2)?v:0.92;
+}
+function cambiaVelocitaVoce(v){try{localStorage.setItem("shaffle_voce_velocita",v)}catch(e){}}
+function cambiaVoce(nome){
+  try{localStorage.setItem("shaffle_voce",nome)}catch(e){}
+  pickVoice(); provaVoce();
+}
+function pickVoice(){
+  if(!window.speechSynthesis)return;
+  const tutte=speechSynthesis.getVoices();
+  const v=tutte.filter(x=>/^it/i.test(x.lang));
+  const lista=v.length?v:tutte;
+  if(!lista.length)return;
+  const sc=x=>(/^it/i.test(x.lang)?100:0)
+    +(/natural|neural|online/i.test(x.name)?50:0)
+    +(/elsa|isabella|diego|alice|federica|luca|paola|cosimo|giuseppe/i.test(x.name)?25:0)
+    +(/google/i.test(x.name)?15:0)
+    +(x.localService?0:5);
+  const ordinate=[...lista].sort((a,b)=>sc(b)-sc(a));
+  const salvata=localStorage.getItem("shaffle_voce")||"";
+  VZ=ordinate.find(x=>x.name===salvata)||ordinate[0];
+  const sel=document.getElementById("vzSel");
+  if(sel){
+    const valore=sel.value;
+    sel.innerHTML=ordinate.map(x=>`<option value="${esc(x.name)}">${esc(x.name.replace(/Microsoft |Google /g,""))}</option>`).join("");
+    sel.value=ordinate.some(x=>x.name===valore)?valore:VZ.name;
+    if(sel.value!==VZ.name){const scelta=ordinate.find(x=>x.name===sel.value);if(scelta)VZ=scelta;}
+  }
+  const rate=document.getElementById("vzRate");
+  if(rate&&localStorage.getItem("shaffle_voce_velocita"))rate.value=localStorage.getItem("shaffle_voce_velocita");
+}
 if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
-const parla=t=>String(t).replace(/N°/g,"numero ").replace(/#\d+/g," ").replace(/[“”«»"]/g,"").replace(/[()]/g,", ").replace(/\s*[:;]\s*/g,", ").replace(/\s+/g," ").trim();
+// Prepara il testo per la voce: simboli e sigle diventano parole,
+// cosi la pronuncia viene giusta e scandita.
+const parla=t=>String(t)
+  .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF]/gu," ")
+  .replace(/N°/g,"numero ").replace(/#\d+/g," ")
+  .replace(/\bWi-?Fi\b/gi,"uai fai")
+  .replace(/\bCPU\b/g,"ci pi ù").replace(/\bABS\b/g,"a bi esse")
+  .replace(/\bDNA\b/g,"di enne a").replace(/\bTV\b/g,"ti vu")
+  .replace(/\bOK\b/gi,"ochei").replace(/\bkm\/h\b/gi,"chilometri all'ora")
+  .replace(/(\d)\s*km\b/gi,"$1 chilometri").replace(/(\d)\s*kg\b/gi,"$1 chili")
+  .replace(/(\d)\s*cm\b/gi,"$1 centimetri").replace(/(\d)\s*mm\b/gi,"$1 millimetri")
+  .replace(/(\d)\s*°C\b/g,"$1 gradi").replace(/°/g," gradi ")
+  .replace(/(\d)\s*%/g,"$1 percento")
+  .replace(/(\d)\s*[×x]\s*(\d)/g,"$1 per $2")
+  .replace(/(\d)\s*\+\s*(\d)/g,"$1 più $2")
+  .replace(/(\d)\s*=\s*(\d)/g,"$1 uguale a $2")
+  .replace(/(\d),(\d)/g,"$1 virgola $2")
+  .replace(/(\d)\.(\d{3})\b/g,"$1$2")
+  .replace(/\bA[–-]D\b/g,"A D").replace(/\bSI\s*\/\s*NO\b/g,"Sì o No")
+  .replace(/\//g,", ")
+  .replace(/[“”«»"]/g,"").replace(/[()\[\]]/g,", ")
+  .replace(/\s*[:;]\s*/g,", ")
+  .replace(/\s+/g," ").replace(/\s+([,.!?])/g,"$1").trim();
 function pezzi(t){const o=[];parla(t).split(/(?<=[.!?])\s+/).forEach(s=>{while(s.length>170){let i=s.lastIndexOf(",",170);if(i<40)i=s.lastIndexOf(" ",170);if(i<1)i=170;o.push(s.slice(0,i+1).trim());s=s.slice(i+1)}if(s.trim())o.push(s.trim())});return o}
+function provaVoce(){
+  if(!window.speechSynthesis){alert("Questo dispositivo non ha la voce.");return}
+  pickVoice(); speechSynthesis.cancel(); speechSynthesis.resume();
+  const testo="Ciao, sono la voce del gioco. Manche uno. Categoria: Scienze. Quanti sono i pianeti del Sistema Solare? Risposta A. Sette. Risposta B. Otto. Risposta C. Nove. Risposta D. Dieci.";
+  pezzi(testo).forEach(parte=>{
+    const u=new SpeechSynthesisUtterance(parte);
+    u.lang="it-IT"; if(VZ)u.voice=VZ; u.rate=velocitaVoce(); u.pitch=1;
+    speechSynthesis.speak(u);
+  });
+}
 function say(t,cb){
  clearInterval(SP.w);SP.id++;const id=SP.id;SP.q=pezzi(t);SP.cb=cb||null;
  if(HOST) FB.up({["state.speak"]: t}).catch(()=>{});
@@ -1446,7 +1518,7 @@ function nextSay(id){
   const u = new SpeechSynthesisUtterance(txt);
   u.lang = "it-IT";
   if(VZ) u.voice = VZ;
-  u.rate = 0.96; u.pitch = 1;
+  u.rate = velocitaVoce(); u.pitch = 1;
   let done = false;
   const finishChunk = () => {
     if(done || id !== SP.id || pz) return;
