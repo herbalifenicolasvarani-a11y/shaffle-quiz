@@ -115,7 +115,8 @@ tr.win td{background:rgba(255,176,32,.12);font-weight:700}
 </style></head><body>
 <div id="hs">
   <div class="top">
-    <span class="logo">MANCHE</span>
+    <span class="logo">SHAFFLE QUIZ</span>
+    <span class="pill">Nuove domande · 22-12-2026</span>
     <div class="top-actions">
       <button type="button" onclick="toggleQPage()">📁 Domande e prove</button>
       <button type="button" onclick="location.href='produttore-prove.html'">🛠️ Costruttore Prove</button>
@@ -605,7 +606,7 @@ function hstart(){
  }
  const baseNames = [
    "data/domande_100000",
-   "data/domande_A-D",
+   "data/domande_a-d",
    "data/domande_aperte",
    "data/domande_si_no",
    "data/domande_vero_falso",
@@ -1569,7 +1570,18 @@ function chk(q, v) {
     if (targetIdx >= 0 && !Number.isNaN(givenIdx)) return givenIdx === targetIdx;
     return nz(v) === nz(q.a);
   }
-  if (q.k === "o") return nz(v) === nz(q.a);
+  if (q.k === "o") {
+    const numeri = {zero:"0",uno:"1",una:"1",due:"2",tre:"3",quattro:"4",cinque:"5",sei:"6",sette:"7",otto:"8",nove:"9",dieci:"10",undici:"11",dodici:"12",tredici:"13",quattordici:"14",quindici:"15",sedici:"16",diciassette:"17",diciotto:"18",diciannove:"19",venti:"20",trenta:"30",quaranta:"40",cinquanta:"50",sessanta:"60",settanta:"70",ottanta:"80",novanta:"90",cento:"100",mille:"1000"};
+    const vuote = new Set(["il","lo","la","i","gli","le","un","uno","una","di","a","da","in","con","su","per","del","dello","della","dei","degli","delle","al","allo","alla","dal","dallo","dalla","nel","nello","nella","e"]);
+    const pulisci = t => nz(t).replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(Boolean)
+      .map(w => numeri[w] || w)
+      .filter(w => !vuote.has(w))
+      .map(w => (w.length > 4 && /[aeio]$/.test(w)) ? w.slice(0,-1) : w);
+    const data = pulisci(v), giusta = pulisci(q.a);
+    if (!data.length || !giusta.length) return false;
+    if (data.join(" ") === giusta.join(" ")) return true;
+    return data.every(w => giusta.includes(w));
+  }
   return String(v).trim().toUpperCase() === String(q.a).trim().toUpperCase();
 }
 const G=r.g.length,res=r.g.map(m=>{const a=r.ans[m[0].n];return{m,a,ok:!!a&&(a.ok!==false)&&(r.kind==="a"||chk(r.q,a.v)),t:a?a.t:1e9,pm:[]}});

@@ -1,6 +1,6 @@
 {
- "name": "Manche",
- "short_name": "Manche",
+ "name": "Shaffle Quiz",
+ "short_name": "Shaffle Quiz",
  "start_url": "./shaffle-quiz.html",
  "scope": "./",
  "display": "standalone",
