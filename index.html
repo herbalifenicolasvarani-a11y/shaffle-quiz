@@ -116,7 +116,7 @@ tr.win td{background:rgba(255,176,32,.12);font-weight:700}
 <div id="hs">
   <div class="top">
     <span class="logo">SHAFFLE QUIZ</span>
-    <span class="pill">6.800 domande · 17 materie · v8</span>
+    <span class="pill">6.800 domande · 2.200 prove · v9 prove</span>
     <div class="top-actions">
       <button type="button" onclick="toggleQPage()">📁 Domande e prove</button>
       <button type="button" onclick="location.href='produttore-prove.html'">🛠️ Costruttore Prove</button>
@@ -176,6 +176,7 @@ tr.win td{background:rgba(255,176,32,.12);font-weight:700}
             <input id="prvSearch" type="search" placeholder="Scrivi parola o gioco…" oninput="filterPrvSelect()">
             <select id="prvSel"><option value="">-- Casuale / Sorteggio --</option></select>
           </label>
+          <label>Modo prova<select id="prvMode"><option value="any">Qualsiasi modo</option><option value="cronometro">A cronometro</option><option value="fine_operazione">A fine operazione</option><option value="torneo">A torneo</option><option value="uno_contro_uno">Uno contro uno</option><option value="tutti_insieme">Tutti insieme</option><option value="a_turni">A turni (uno/due alla volta)</option></select></label>
           <label>Tempo (s)<input id="du" type="number" value="20" min="5"></label>
           <label>Tipo tempo<select id="tipoTempo">
             <option value="rovescia" selected>Timer (alla rovescia)</option>
@@ -494,7 +495,8 @@ function previewChallenge() {
   if (selectedName) {
     currentPreview = PRV.find(p => p.nome === selectedName) || rnd(PRV);
   } else {
-    currentPreview = rnd(PRV);
+    currentPreview = pickUniqueChallenge("");
+    if (!currentPreview) return alert("Non ci sono prove di questo modo. Cambia Modo prova in Prepara la manche.");
   }
   box.classList.remove("hidden");
   renderPreviewUI();
@@ -506,7 +508,15 @@ function getProvaDetailsHTML(pr) {
   const r = pr.raw || pr || {};
   const svgHTML = pr.svg ? `<div style="margin: 10px auto; max-width: 100%; width: 420px;">${pr.svg}</div>` : "";
   let html = `<div style="text-align:left; font-size:0.9rem; line-height:1.5; margin:10px 0; overflow-wrap:anywhere;">` + svgHTML;
+  if(r.spiegazione_semplice) html += `<p style="font-size:1.05rem;"><b>💡 In parole semplici:</b> ${esc(r.spiegazione_semplice)}</p>`;
+  if(r.esempio) html += `<p><b>👉 Esempio:</b> ${esc(r.esempio)}</p>`;
   html += `<p><b>🏷️ Categoria:</b> ${esc(pr.t || r.t || r.materia || r.categoria || "Generale")}</p>`;
+  const nomiModo = {cronometro:"A cronometro", fine_operazione:"A fine operazione", torneo:"A torneo", uno_contro_uno:"Uno contro uno", tutti_insieme:"Tutti insieme", a_turni:"A turni"};
+  if(r.modalita_sfida) html += `<p><b>🎯 Tipo di prova:</b> ${esc(nomiModo[r.modalita_sfida] || r.modalita_sfida)}</p>`;
+  if(Array.isArray(r.opzioni_modalita) && r.opzioni_modalita.length) html += `<p><b>🔀 Si può fare:</b> ${esc(r.opzioni_modalita.map(m => nomiModo[m] || m).join(", "))}</p>`;
+  const nomiSvolg = {uno_alla_volta:"Uno alla volta", due_alla_volta:"Due alla volta", tutti_insieme:"Tutti insieme", a_coppie:"A coppie", a_squadre:"A squadre"};
+  if(r.svolgimento_giocatori) html += `<p><b>👥 Come si gioca:</b> ${esc(nomiSvolg[r.svolgimento_giocatori] || r.svolgimento_giocatori)}</p>`;
+  if(r.tempo_consigliato) html += `<p><b>⏱️ Tempo consigliato:</b> ${esc(r.tempo_consigliato)}</p>`;
   const eta = r.eta_consigliata || r.eta;
   if(eta) html += `<p><b>👶 Età consigliata:</b> ${esc(eta)}</p>`;
   const part = r.partecipanti;
@@ -588,7 +598,6 @@ function hstart(){
    FB.up({code:gameCode,t:Date.now()}).catch(()=>{});
  }
  $("#rm").innerHTML=`<div class="qrw">${qr(JOIN)}</div><div style="min-width:0;flex:1"><div class="code">Codice: ${gameCode}</div><div class="mu">I giocatori inquadrano il QR, oppure aprono il link e scelgono “Entra come giocatore”</div><div class="url">${esc(JOIN)}</div><div class="mu" style="margin-top:6px">Sulla TV apri: <b>${esc(b+"?tv="+gameCode)}</b></div></div>`;
- addQ(generate1050UniqueChallenges());
  try {
    const cust = JSON.parse(localStorage.getItem(CUSTOM_DB_KEY) || "null");
    if (cust && Array.isArray(cust.prv)) addQ(cust.prv);
@@ -613,7 +622,8 @@ function hstart(){
    "data/domande_aperte",
    "data/domande_si_no",
    "data/domande_vero_falso",
-   "data/prove"
+   "data/prove_1","data/prove_2","data/prove_3","data/prove_4",
+   "data/prove_5","data/prove_6","data/prove_7","data/prove_8"
  ];
  Promise.all(baseNames.map(async base => {
    for (const candidate of [base + ".json", base]) {
@@ -791,7 +801,7 @@ function registerProvaObj(x) {
   if (PRV.some(existing => existing.nome.toLowerCase() === nomeProva.toLowerCase())) {
     nomeProva = `${nomeProva} (${PRV.length + 1})`;
   }
-  let desc = x.desc || "";
+  let desc = x.spiegazione_semplice || x.desc || "";
   if (!desc) {
     const parti = [];
     if (x.eta_consigliata) parti.push("Età: " + x.eta_consigliata + ".");
@@ -815,6 +825,7 @@ function registerProvaObj(x) {
     e: Array.isArray(x.eta_range) ? x.eta_range : null,
     svg: x.schema_svg || null,
     modalita: x.modalita || x.tipo_svolgimento || "turno",
+    opzioni: Array.isArray(x.opzioni_modalita) && x.opzioni_modalita.length ? x.opzioni_modalita : (x.modalita_sfida ? [x.modalita_sfida] : []),
     raw: { ...x, titolo: nomeProva }
   });
 }
@@ -1355,8 +1366,11 @@ function pickUniqueChallenge(preferredName = "") {
   }
   const a1 = +$("#a1").value || 0, a2 = +$("#a2").value || 99;
   const diffSel = $("#diffLv") ? +$("#diffLv").value : 0;
-  let pool = PRV.filter(p => (!p.e || (p.e[0] <= a2 && p.e[1] >= a1)) && (!diffSel || (p.lv || 2) === diffSel));
-  if (!pool.length) pool = PRV;
+  const modoSel = $("#prvMode") ? $("#prvMode").value : "any";
+  const modoOk = p => modoSel === "any" || (p.opzioni && p.opzioni.includes(modoSel));
+  let pool = PRV.filter(p => modoOk(p) && (!p.e || (p.e[0] <= a2 && p.e[1] >= a1)) && (!diffSel || (p.lv || 2) === diffSel));
+  if (!pool.length) pool = PRV.filter(modoOk);
+  if (!pool.length) return null;
   let fresh = pool.filter(p => !usedPrvNames.has(p.nome));
   if (!fresh.length) { pool.forEach(p => usedPrvNames.delete(p.nome)); fresh = pool; }
   const chosen = rnd(fresh);
@@ -1403,7 +1417,7 @@ function tnNext(first){const r=R,t=r.tn;if(!t||t.ch!==null)return;let f=null;
  r.tm=[ri,mi];r.gi=[m.a,m.b];r.g=[t.all[m.a],t.all[m.b]];r.ans={};r.res=null;r.tie=0;r.stage="draw";r.live=false;r.el=0;r.sp=0;r.rr=0;r.vt=undefined;r.outn="";
  if(r.kind==="d"){ r.q = pick(); if(!r.q) return warn("Non ci sono domande di questo tipo e argomento. Cambia la scelta in Prepara la manche."); }
  else if(window.fixedChallenge) r.pr = window.fixedChallenge;
- else if(PRV.length) r.pr = rnd(PRV);
+ else if(PRV.length) r.pr = pickUniqueChallenge("") || rnd(PRV);
  clearInterval(tk);pz=false;if(!first){ui();mon();sync()}}
 function tnRes(r){const t=r.tn,[ri,mi]=r.tm,w=r.res[0];r.tie=!w.ok;if(w.ok)tnWin(t,ri,mi,r.gi[r.g.indexOf(w.m)])}
 function tnDone(r){if(!r.tn)return"";if(r.tn.ch!==null)return `<p class="hint">🏆 Vince il torneo: ${esc(gn(r.tn.all[r.tn.ch]))}</p>`;
@@ -1619,6 +1633,21 @@ function stop(n){
     if(r.g.every(m => r.ans[m[0].n])) fin();
   }
 }
+function cambiaProvaManche(){
+  if(!R || R.kind !== "a") return;
+  const vecchia = R.pr;
+  let pool = PRV.filter(p => p !== vecchia && (!vecchia || p.t === vecchia.t));
+  const modoSel = $("#prvMode") ? $("#prvMode").value : "any";
+  if(modoSel !== "any"){ const f = pool.filter(p => p.opzioni && p.opzioni.includes(modoSel)); if(f.length) pool = f; }
+  let fresh = pool.filter(p => !usedPrvNames.has(p.nome));
+  if(!fresh.length) fresh = pool;
+  if(!fresh.length) return warn("Non ci sono altre prove di questo tipo da pescare.");
+  R.pr = rnd(fresh);
+  usedPrvNames.add(R.pr.nome); saveUsedItems();
+  R.el = 0; R.live = false; R.ans = {}; R.activeIdx = 0;
+  mon(); sync();
+  say(R.pr.nome + ". " + (R.pr.desc || ""));
+}
 function toggleModalitaProva() { if(!R) return; R.modalita = R.modalita === "turno" ? "insieme" : "turno"; R.activeIdx = 0; mon(); sync(); }
 function startTurnoProva() { if(!R) return; go(); }
 function stopTurnoProva() { if(!R) return; const m = R.g[R.activeIdx]; if(!m) return; R.ans[m[0].n] = { t: R.el, ok: true }; R.live = false; clearInterval(tk); mon(); sync(); }
@@ -1699,7 +1728,7 @@ function mon(){
       h += `<div class="clock"><div class="big" id="cl">${r.tipoTempo==="rovescia"?r.du:(r.el/1000)}.0</div><div class="bar"><i id="pb" style="width:${r.tipoTempo==="rovescia"?Math.max(0,100-r.el/(r.du*10)):0}%"></i></div></div>`;
     } else {
       h += `<div class="q">${esc(r.pr ? r.pr.nome : "Fermate il tempo")}</div>` + getProvaDetailsHTML(r.pr);
-      h += `<div class="row" style="margin:10px 0;"><button type="button" class="pri" onclick="toggleModalitaProva()">Modalità: ${r.modalita === "turno" ? "🔄 A turno" : "👥 Tutti insieme"}</button></div>`;
+      h += `<div class="row" style="margin:10px 0;"><button type="button" class="pri" onclick="toggleModalitaProva()">Modalità: ${r.modalita === "turno" ? "🔄 A turno" : "👥 Tutti insieme"}</button><button type="button" onclick="cambiaProvaManche()">🔄 Non ho capito, cambia prova</button></div>`;
       if (r.modalita === "turno") {
         const currentGroup = r.g[r.activeIdx];
         const currentName = currentGroup ? gn(currentGroup) : "";
