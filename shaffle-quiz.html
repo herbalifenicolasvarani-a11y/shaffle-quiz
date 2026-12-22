@@ -116,7 +116,7 @@ tr.win td{background:rgba(255,176,32,.12);font-weight:700}
 <div id="hs">
   <div class="top">
     <span class="logo">SHAFFLE QUIZ</span>
-    <span class="pill">6.800 domande · 2.200 prove · v9 prove</span>
+    <span class="pill">6.800 domande · 2.200 prove · v10 categorie</span>
     <div class="top-actions">
       <button type="button" onclick="toggleQPage()">📁 Domande e prove</button>
       <button type="button" onclick="location.href='produttore-prove.html'">🛠️ Costruttore Prove</button>
@@ -172,9 +172,10 @@ tr.win td{background:rgba(255,176,32,.12);font-weight:700}
             <input id="tpSearch" type="search" placeholder="Cerca argomento…" oninput="filterTopicsSelect()">
             <select id="tp"></select>
           </label>
+          <label>Categoria prova<select id="prvCat" onchange="filterPrvSelect()"><option value="">Tutte le categorie</option></select></label>
           <label>Prova specifica
             <input id="prvSearch" type="search" placeholder="Scrivi parola o gioco…" oninput="filterPrvSelect()">
-            <select id="prvSel"><option value="">-- Casuale / Sorteggio --</option></select>
+            <select id="prvSel" onchange="anteprimaProvaScelta()"><option value="">-- Casuale / Sorteggio --</option></select>
           </label>
           <label>Modo prova<select id="prvMode"><option value="any">Qualsiasi modo</option><option value="cronometro">A cronometro</option><option value="fine_operazione">A fine operazione</option><option value="torneo">A torneo</option><option value="uno_contro_uno">Uno contro uno</option><option value="tutti_insieme">Tutti insieme</option><option value="a_turni">A turni (uno/due alla volta)</option></select></label>
           <label>Tempo (s)<input id="du" type="number" value="20" min="5"></label>
@@ -481,6 +482,16 @@ const PQ=new URLSearchParams(location.search),CODE=(PQ.get("stanza")||"").toUppe
 let currentPreview = null;
 window.confirmedPr = null;
 
+function anteprimaProvaScelta(){
+  const nome = $("#prvSel") ? $("#prvSel").value : "";
+  const box = $("#challengePreview");
+  if(!nome){ if(box) box.classList.add("hidden"); return; }
+  const pr = PRV.find(p => p.nome === nome);
+  if(!pr || !box) return;
+  currentPreview = pr;
+  box.classList.remove("hidden");
+  renderPreviewUI();
+}
 function previewChallenge() {
   const kind = $("#kd").value;
   const box = $("#challengePreview");
@@ -1296,12 +1307,14 @@ function filterPrvSelect(keepVal) {
   const prev = keepVal !== undefined ? keepVal : sel.value;
   const qStr = nz($("#prvSearch") ? $("#prvSearch").value : "");
   const terms = qStr.split(/\s+/).filter(Boolean);
+  const catSel = $("#prvCat") ? $("#prvCat").value : "";
+  const baseCat = catSel ? PRV.filter(p => p.t === catSel) : PRV;
   const filtered = terms.length
-    ? PRV.filter(p => {
+    ? baseCat.filter(p => {
         const hay = nz((p.nome || "") + " " + (p.t || "") + " " + (p.desc || ""));
         return terms.every(w => hay.includes(w));
       })
-    : PRV;
+    : baseCat;
   sel.innerHTML = `<option value="">-- Casuale / Sorteggio --</option>` +
     filtered.map(p => `<option value="${esc(p.nome)}">${esc(p.nome)} (${esc(p.t)})</option>`).join("");
   if (prev && [...sel.options].some(o => o.value === prev)) {
@@ -1315,6 +1328,10 @@ function filterPrvSelect(keepVal) {
 
 function topics(){
  const v=$("#tp").value, pv=$("#prvSel") ? $("#prvSel").value : "";
+ const catEl=$("#prvCat");
+ if(catEl){ const cv=catEl.value; const cats=[...new Set(PRV.map(p=>p.t))].sort();
+   catEl.innerHTML=`<option value="">Tutte le categorie</option>`+cats.map(c=>`<option value="${esc(c)}">${esc(c)} (${PRV.filter(p=>p.t===c).length})</option>`).join("");
+   if(cats.includes(cv)) catEl.value=cv; }
  filterTopicsSelect(v);
  filterPrvSelect(pv);
  const txt = Q.length+" domande · "+PRV.length+" prove";
@@ -1367,7 +1384,8 @@ function pickUniqueChallenge(preferredName = "") {
   const a1 = +$("#a1").value || 0, a2 = +$("#a2").value || 99;
   const diffSel = $("#diffLv") ? +$("#diffLv").value : 0;
   const modoSel = $("#prvMode") ? $("#prvMode").value : "any";
-  const modoOk = p => modoSel === "any" || (p.opzioni && p.opzioni.includes(modoSel));
+  const catSel = $("#prvCat") ? $("#prvCat").value : "";
+  const modoOk = p => (modoSel === "any" || (p.opzioni && p.opzioni.includes(modoSel))) && (!catSel || p.t === catSel);
   let pool = PRV.filter(p => modoOk(p) && (!p.e || (p.e[0] <= a2 && p.e[1] >= a1)) && (!diffSel || (p.lv || 2) === diffSel));
   if (!pool.length) pool = PRV.filter(modoOk);
   if (!pool.length) return null;
