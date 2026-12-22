@@ -116,7 +116,7 @@ tr.win td{background:rgba(255,176,32,.12);font-weight:700}
 <div id="hs">
   <div class="top">
     <span class="logo">SHAFFLE QUIZ</span>
-    <span class="pill">Nuove domande · 22-12-2026 · v3 voce</span>
+    <span class="pill">Nuove domande · 22-12-2026 · v4 voce</span>
     <div class="top-actions">
       <button type="button" onclick="toggleQPage()">📁 Domande e prove</button>
       <button type="button" onclick="location.href='produttore-prove.html'">🛠️ Costruttore Prove</button>
@@ -1477,6 +1477,7 @@ if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice
 // cosi la pronuncia viene giusta e scandita.
 const parla=t=>String(t)
   .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF]/gu," ")
+  .replace(/\bmanche\b/gi,"mansce")
   .replace(/N°/g,"numero ").replace(/#\d+/g," ")
   .replace(/\bWi-?Fi\b/gi,"uai fai")
   .replace(/\bCPU\b/g,"ci pi ù").replace(/\bABS\b/g,"a bi esse")
