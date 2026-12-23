@@ -116,7 +116,7 @@ tr.win td{background:rgba(255,176,32,.12);font-weight:700}
 <div id="hs">
   <div class="top">
     <span class="logo">SHAFFLE QUIZ</span>
-    <span class="pill">6.800 domande · 2.200 prove · v11 descrizioni pulite</span>
+    <span class="pill">6.800 domande · 2.200 prove · v12 invito WhatsApp</span>
     <div class="top-actions">
       <button type="button" onclick="toggleQPage()">📁 Domande e prove</button>
       <button type="button" onclick="location.href='produttore-prove.html'">🛠️ Costruttore Prove</button>
@@ -597,6 +597,15 @@ function confirmPreview() {
 let FB=null,HOST=0,LC,uid="",PD={},LS=null,LSIG="";window.RC=CODE||TVC||gameCode;
 window.boot=f=>{FB=f;CODE?pstart():TVC?tvstart():hstart()};
 
+function inviaWhatsApp(){
+ const testo="Ciao! Giochiamo a Shaffle Quiz. Apri questo link col telefono ed entra nella partita:\n"+JOIN+"\nCodice partita: "+gameCode;
+ window.open("https://wa.me/?text="+encodeURIComponent(testo),"_blank");
+}
+function copiaInvito(){
+ const testo="Ciao! Giochiamo a Shaffle Quiz. Apri questo link col telefono ed entra nella partita:\n"+JOIN+"\nCodice partita: "+gameCode;
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(testo).then(()=>alert("Invito copiato. Ora incollalo dove vuoi."));}
+ else{prompt("Copia l'invito:",testo);}
+}
 function hstart(){
  HOST=1;
  const b=location.href.split(/[?#]/)[0];
@@ -608,7 +617,7 @@ function hstart(){
  } else {
    FB.up({code:gameCode,t:Date.now()}).catch(()=>{});
  }
- $("#rm").innerHTML=`<div class="qrw">${qr(JOIN)}</div><div style="min-width:0;flex:1"><div class="code">Codice: ${gameCode}</div><div class="mu">I giocatori inquadrano il QR, oppure aprono il link e scelgono “Entra come giocatore”</div><div class="url">${esc(JOIN)}</div><div class="mu" style="margin-top:6px">Sulla TV apri: <b>${esc(b+"?tv="+gameCode)}</b></div></div>`;
+ $("#rm").innerHTML=`<div class="qrw">${qr(JOIN)}</div><div style="min-width:0;flex:1"><div class="code">Codice: ${gameCode}</div><div class="mu">I giocatori inquadrano il QR, oppure aprono il link e scelgono “Entra come giocatore”</div><div class="url">${esc(JOIN)}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" onclick="inviaWhatsApp()" style="background:#25d366;color:#06351a;font-weight:700">📲 Invia invito su WhatsApp</button><button type="button" onclick="copiaInvito()">Copia invito</button></div><div class="mu" style="margin-top:6px">Sulla TV apri: <b>${esc(b+"?tv="+gameCode)}</b></div></div>`;
  try {
    const cust = JSON.parse(localStorage.getItem(CUSTOM_DB_KEY) || "null");
    if (cust && Array.isArray(cust.prv)) addQ(cust.prv);
@@ -1721,7 +1730,7 @@ const G=r.g.length,res=r.g.map(m=>{const a=r.ans[m[0].n];return{m,a,ok:!!a&&(a.o
 function mon(){
   const e = $("#mo"), r = R;
   if(!r) {
-    e.innerHTML = `<div class="q">Entra col telefono</div><div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><div class="qrw">${qr(JOIN)}</div><div style="min-width:0;flex:1"><div class="code" style="font-size:1.5rem">Codice: ${gameCode}</div><div class="url" style="font-size:1.35rem">${esc(JOIN)}</div><p class="hint">Inquadra il QR con il telefono o inserisci il codice partita. Il primo telefono che entra è la regia e comanda tutto da lì (e può giocare).</p></div></div>`;
+    e.innerHTML = `<div class="q">Entra col telefono</div><div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><div class="qrw">${qr(JOIN)}</div><div style="min-width:0;flex:1"><div class="code" style="font-size:1.5rem">Codice: ${gameCode}</div><div class="url" style="font-size:1.35rem">${esc(JOIN)}</div><p class="hint">Inquadra il QR con il telefono o inserisci il codice partita. Il primo telefono che entra è la regia e comanda tutto da lì (e può giocare).</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" onclick="inviaWhatsApp()" style="background:#25d366;color:#06351a;font-weight:700">📲 Invia invito su WhatsApp</button><button type="button" onclick="copiaInvito()">Copia invito</button></div></div></div>`;
     tvh();
     return;
   }
